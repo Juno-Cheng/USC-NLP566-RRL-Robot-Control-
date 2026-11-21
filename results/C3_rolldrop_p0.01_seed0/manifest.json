@@ -1,0 +1,11 @@
+{
+  "run_id": "C3_rolldrop_p0.01_seed0",
+  "condition": "C3",
+  "name": "rolldrop_p0.01",
+  "seed": 0,
+  "versions": {
+    "gymnasium": "1.2.3",
+    "stable-baselines3": "2.8.0",
+    "torch": "2.5.1+cpu"
+  }
+}
