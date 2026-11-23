@@ -3,16 +3,20 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import gymnasium
+import numpy as np
 import pytest
 import yaml
+from stable_baselines3.common.vec_env import VecNormalize
 
 from src.corruptions import CorruptObservation
 from src.train import (
+    NORMALIZER_FILE,
     load_config,
     main,
     make_env,
     make_model,
     make_run_id,
+    make_vec_env,
     parse_args,
     train,
     write_outputs,
@@ -149,7 +153,7 @@ def test_train_applies_overrides_and_learns(tmp_path, monkeypatch):
     fake_env = MagicMock()
     fake_model = MagicMock()
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("src.train.make_env", lambda cfg: fake_env)
+    monkeypatch.setattr("src.train.make_vec_env", lambda cfg: fake_env)
     monkeypatch.setattr("src.train.make_model", lambda env, cfg: fake_model)
     monkeypatch.setattr("src.train.make_run_id", lambda cfg: "C0_clean_seed0")
     monkeypatch.setattr("src.train.write_outputs", lambda run_dir, model, cfg: None)
@@ -158,9 +162,89 @@ def test_train_applies_overrides_and_learns(tmp_path, monkeypatch):
 
     assert config["total_timesteps"] == 128
     assert config["n_steps"] == 64
-    fake_model.learn.assert_called_once_with(total_timesteps=128)
+    fake_model.learn.assert_called_once_with(total_timesteps=128, callback=None)
     fake_env.close.assert_called_once()
     assert Path(run_dir) == tmp_path / "results" / "C0_clean_seed0"
+
+    other = train(clean_config(), results_root=tmp_path / "x")
+    assert Path(other) == tmp_path / "x" / "C0_clean_seed0"
+
+
+def test_make_vec_env_defaults_to_one_plain_copy():
+    env = make_vec_env(clean_config())
+    try:
+        assert env.num_envs == 1
+        assert not isinstance(env, VecNormalize)
+    finally:
+        env.close()
+
+
+def test_make_vec_env_builds_n_copies():
+    config = clean_config()
+    config["n_envs"] = 4
+    env = make_vec_env(config)
+    try:
+        assert env.num_envs == 4
+    finally:
+        env.close()
+
+
+def test_make_vec_env_wraps_vecnormalize_when_enabled():
+    config = clean_config()
+    config["normalize_obs"] = True
+    env = make_vec_env(config)
+    try:
+        assert isinstance(env, VecNormalize)
+        assert env.norm_obs is True
+        assert env.norm_reward is False
+    finally:
+        env.close()
+
+
+def test_make_vec_env_gives_each_copy_its_own_noise_seed():
+    config = load_config(CONFIGS["C1"])
+    config["n_envs"] = 2
+    env = make_vec_env(config)
+    try:
+        first, _ = env.envs[0].reset(seed=0)
+        second, _ = env.envs[1].reset(seed=0)
+        assert not np.allclose(first, second)
+    finally:
+        env.close()
+
+
+def test_make_model_passes_ent_coef():
+    config = clean_config()
+    env = make_vec_env(config)
+    try:
+        assert make_model(env, config).ent_coef == 0.0
+        config["ent_coef"] = 0.01
+        assert make_model(env, config).ent_coef == 0.01
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize("normalize", [True, False])
+def test_write_outputs_saves_normalizer_when_enabled(tmp_path, normalize):
+    config = clean_config()
+    config["normalize_obs"] = normalize
+    config["n_steps"] = 64
+    env = make_vec_env(config)
+    try:
+        model = make_model(env, config)
+        write_outputs(tmp_path, model, config)
+    finally:
+        env.close()
+    assert (tmp_path / NORMALIZER_FILE).is_file() is normalize
+
+
+def test_c3_trains_with_vec_env_and_normalization(tmp_path):
+    config = load_config(CONFIGS["C3"])
+    config["n_envs"] = 2
+    config["normalize_obs"] = True
+    run_dir = train(config, timesteps=128, n_steps=64, results_root=tmp_path)
+    assert (run_dir / "model.zip").is_file()
+    assert (run_dir / NORMALIZER_FILE).is_file()
 
 
 def test_main_loads_config_and_calls_train(monkeypatch):
