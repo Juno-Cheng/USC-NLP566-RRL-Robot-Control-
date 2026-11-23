@@ -238,6 +238,20 @@ def test_write_outputs_saves_normalizer_when_enabled(tmp_path, normalize):
     assert (tmp_path / NORMALIZER_FILE).is_file() is normalize
 
 
+def test_training_records_episode_returns(tmp_path):
+    """SB3 only logs episode returns when each copy is wrapped in Monitor."""
+    config = clean_config()
+    config["n_envs"] = 2
+    config["n_steps"] = 64
+    env = make_vec_env(config)
+    try:
+        model = make_model(env, config)
+        model.learn(total_timesteps=256)
+        assert len(model.ep_info_buffer) > 0
+    finally:
+        env.close()
+
+
 def test_c3_trains_with_vec_env_and_normalization(tmp_path):
     config = load_config(CONFIGS["C3"])
     config["n_envs"] = 2

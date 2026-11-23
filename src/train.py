@@ -49,6 +49,7 @@ from pathlib import Path
 import gymnasium
 import yaml
 from stable_baselines3 import PPO
+from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from src.corruptions import wrap_env
@@ -126,7 +127,9 @@ def make_vec_env(config):
     rescales its inputs. Rewards are never normalized.
     """
     n_envs = config.get("n_envs", 1)
-    env = DummyVecEnv([lambda i=i: make_env(config, i) for i in range(n_envs)])
+    # Monitor records episode returns for SB3's logs and callbacks. SB3 adds it
+    # itself for a single env, but not for an env that is already vectorized.
+    env = DummyVecEnv([lambda i=i: Monitor(make_env(config, i)) for i in range(n_envs)])
     if config.get("normalize_obs", False):
         env = VecNormalize(env, norm_obs=True, norm_reward=False)
     return env
