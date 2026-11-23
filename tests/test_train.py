@@ -309,3 +309,16 @@ def test_all_conditions_share_ppo_settings():
     winner = json.loads((ROOT / "tuning" / "summary.json").read_text())["winner"]
     for key in TUNED_KEYS:
         assert configs["C0"][key] == winner[key], key
+
+
+def test_write_outputs_removes_stale_normalizer(tmp_path):
+    """Retraining a run without normalization must not leave old stats behind."""
+    (tmp_path / NORMALIZER_FILE).write_bytes(b"stale")
+    config = without_new_fields(clean_config())
+    config["n_steps"] = 64
+    env = make_vec_env(config)
+    try:
+        write_outputs(tmp_path, make_model(env, config), config)
+    finally:
+        env.close()
+    assert not (tmp_path / NORMALIZER_FILE).exists()

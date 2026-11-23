@@ -255,7 +255,10 @@ def select_top(rows, k=TOP_K):
 
 
 def summarize(rows):
-    """The winning settings across every seed in rows, plus a still-improving flag."""
+    """The winning settings across every seed in rows, plus a still-improving flag.
+
+    still_improving is None (unknown) when no row recorded training returns.
+    """
     best = max(_group(rows).values(), key=_rank_key)
     mean_return, mean_success = _rank_key(best)
     gains = [r["train_return_final"] - r["train_return_75pct"] for r in best]
@@ -265,7 +268,9 @@ def summarize(rows):
         "mean_return": mean_return,
         "mean_success_rate": mean_success,
         "n_seeds": len(best),
-        "still_improving": bool(gains) and statistics.fmean(gains) > STILL_IMPROVING_GAIN,
+        "still_improving": (
+            statistics.fmean(gains) > STILL_IMPROVING_GAIN if gains else None
+        ),
     }
 
 

@@ -139,3 +139,9 @@ def test_summarize_flags_still_improving(gain, flag):
     assert summary["mean_return"] == -4.0
     assert summary["n_seeds"] == 1
     assert summary["still_improving"] is flag
+
+
+def test_summarize_reports_unknown_without_training_returns():
+    nan = float("nan")
+    summary = summarize([row("a", -4.0, 0.5, r75=nan, final=nan)])
+    assert summary["still_improving"] is None

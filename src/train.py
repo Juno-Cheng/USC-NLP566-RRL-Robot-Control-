@@ -197,8 +197,12 @@ def write_outputs(run_dir, model, config):
     }
     with open(run_dir / "manifest.json", "w") as f:
         json.dump(manifest, f, indent=2)
+    normalizer_path = run_dir / NORMALIZER_FILE
     if config.get("normalize_obs", False):
-        model.get_vec_normalize_env().save(str(run_dir / NORMALIZER_FILE))
+        model.get_vec_normalize_env().save(str(normalizer_path))
+    else:
+        # A rerun of the same run_id without normalization must not leave old stats.
+        normalizer_path.unlink(missing_ok=True)
 
 
 def train(config, timesteps=None, n_steps=None, results_root=None, callback=None):

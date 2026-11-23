@@ -125,7 +125,7 @@ Still to do:
 
 ## Setup
 
-1. Install Docker, or install Python 3.10+ and run `pip install -r requirements.txt`.
+1. Install Docker (recommended: it pins the exact versions the tuning used), or install Python 3.10-3.12 and run `pip install -r requirements.txt`. torch 2.5.1 has no wheels for Python 3.13+.
 2. From the repo root, set `PYTHONPATH` to the repo root (the Docker image already does this).
 
 ## Docker

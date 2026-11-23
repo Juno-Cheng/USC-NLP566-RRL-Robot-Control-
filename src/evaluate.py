@@ -100,6 +100,7 @@ def load_obs_normalizer(run_dir, env_id):
         return None
     venv = DummyVecEnv([lambda: gymnasium.make(env_id)])
     normalizer = VecNormalize.load(str(path), venv)
+    venv.close()  # only the stats are needed from here on
     normalizer.training = False
     normalizer.norm_reward = False
     return normalizer.normalize_obs
@@ -158,6 +159,13 @@ def evaluate_run(run_dir, eval_config):
         train_config = yaml.safe_load(f)
     model = load_model(run_dir / "model.zip")
     obs_transform = load_obs_normalizer(run_dir, eval_config["env_id"])
+    expects_stats = bool(train_config.get("normalize_obs", False))
+    if expects_stats != (obs_transform is not None):
+        raise ValueError(
+            f"{run_dir}: config.yaml has normalize_obs={expects_stats} but "
+            f"{NORMALIZER_FILE} is {'missing' if expects_stats else 'present'}; "
+            "evaluating would use the wrong observations"
+        )
     rows = []
     for corruption in eval_config["corruptions"]:
         for intensity in corruption["intensities"]:

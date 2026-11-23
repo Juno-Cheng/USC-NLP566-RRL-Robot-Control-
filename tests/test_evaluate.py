@@ -153,3 +153,30 @@ def test_discover_runs_and_write_csv(tmp_path):
         loaded = list(csv.DictReader(f))
     assert list(loaded[0].keys()) == list(CSV_FIELDS)
     assert loaded[0]["condition"] == "C0"
+
+
+EVAL_ONE_CELL = {
+    "env_id": "Reacher-v5",
+    "episodes": 1,
+    "seeds": [0],
+    "deterministic": True,
+    "success_distance": 0.05,
+    "corruptions": [{"id": "clean", "type": "none", "intensities": [0.0]}],
+}
+
+
+def test_evaluate_run_rejects_missing_normalizer(tmp_path):
+    run_dir = normalized_run(tmp_path)
+    (run_dir / "vecnormalize.pkl").unlink()
+    with pytest.raises(ValueError, match="normalize_obs"):
+        evaluate_run(run_dir, EVAL_ONE_CELL)
+
+
+def test_evaluate_run_rejects_unexpected_normalizer(tmp_path):
+    stats = (normalized_run(tmp_path / "a") / "vecnormalize.pkl").read_bytes()
+    config = yaml.safe_load((ROOT / "configs" / "clean.yaml").read_text())
+    config["normalize_obs"] = False
+    run_dir = train(config, timesteps=256, n_steps=64, results_root=tmp_path / "b")
+    (run_dir / "vecnormalize.pkl").write_bytes(stats)
+    with pytest.raises(ValueError, match="normalize_obs"):
+        evaluate_run(run_dir, EVAL_ONE_CELL)
