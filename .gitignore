@@ -219,3 +219,6 @@ __marimo__/
 
 # Experiment outputs (tracked so classmates can see plots and checkpoints)
 # results/
+
+# PPO tuning: per-trial model folders (deleted after validation)
+tuning/runs/
