@@ -106,7 +106,7 @@ def test_make_model_c0_is_ppo():
     try:
         model = make_model(env, clean_config())
         assert isinstance(model, PPO)
-        assert model.n_steps == 2048
+        assert model.n_steps == clean_config()["n_steps"]
         assert model.batch_size == 64
     finally:
         env.close()
@@ -170,8 +170,15 @@ def test_train_applies_overrides_and_learns(tmp_path, monkeypatch):
     assert Path(other) == tmp_path / "x" / "C0_clean_seed0"
 
 
+def without_new_fields(config):
+    """A config written before n_envs/ent_coef/normalize_obs existed."""
+    for key in ("n_envs", "ent_coef", "normalize_obs"):
+        config.pop(key, None)
+    return config
+
+
 def test_make_vec_env_defaults_to_one_plain_copy():
-    env = make_vec_env(clean_config())
+    env = make_vec_env(without_new_fields(clean_config()))
     try:
         assert env.num_envs == 1
         assert not isinstance(env, VecNormalize)
@@ -214,7 +221,7 @@ def test_make_vec_env_gives_each_copy_its_own_noise_seed():
 
 
 def test_make_model_passes_ent_coef():
-    config = clean_config()
+    config = without_new_fields(clean_config())
     env = make_vec_env(config)
     try:
         assert make_model(env, config).ent_coef == 0.0
@@ -283,3 +290,22 @@ def test_main_loads_config_and_calls_train(monkeypatch):
     assert called["config"]["condition"] == "C0"
     assert called["timesteps"] == 10000
     assert called["n_steps"] == 256
+
+
+SHARED_PPO_KEYS = (
+    "learning_rate", "n_steps", "ent_coef", "n_envs", "normalize_obs",
+    "batch_size", "n_epochs", "gamma", "net_arch", "total_timesteps",
+)
+TUNED_KEYS = ("learning_rate", "n_steps", "ent_coef", "n_envs", "normalize_obs")
+
+
+def test_all_conditions_share_ppo_settings():
+    """C0-C3 differ only in their robustness mechanism (SPEC A2)."""
+    configs = {c: load_config(path) for c, path in CONFIGS.items()}
+    for key in SHARED_PPO_KEYS:
+        values = {c: cfg.get(key) for c, cfg in configs.items()}
+        assert len({json.dumps(v) for v in values.values()}) == 1, (key, values)
+        assert values["C0"] is not None, key
+    winner = json.loads((ROOT / "tuning" / "summary.json").read_text())["winner"]
+    for key in TUNED_KEYS:
+        assert configs["C0"][key] == winner[key], key

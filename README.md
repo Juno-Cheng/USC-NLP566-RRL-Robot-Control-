@@ -105,7 +105,7 @@ Steps 1-5 cover Phase 1 of the proposal, 6-9 cover Phase 2, and step 10 starts P
 
 Already written:
 
-- `configs/clean.yaml`, `gaussian_aug.yaml`, `obs_dropout_aug.yaml`, `rolldrop.yaml`: one config per condition (C0-C3). PPO settings are the same across all four; only `train_corruption` and `rolldrop` differ.
+- `configs/clean.yaml`, `gaussian_aug.yaml`, `obs_dropout_aug.yaml`, `rolldrop.yaml`: one config per condition (C0-C3). PPO settings are the same across all four; only `train_corruption` and `rolldrop` differ. The shared PPO settings, including `ent_coef`, `n_envs` and `normalize_obs`, were tuned on C0 with clean observations (`scripts/tune_ppo.py`, results in `tuning/`).
 - `configs/eval.yaml`: evaluation settings. Clean, Gaussian, dropout, and uniform corruptions at five intensities each, 20 episodes, seeds 0-2.
 - `scripts/run_all.sh`: runs a full stage. `smoke` runs the tests, `pilot` does short training runs followed by eval and plots, and `full` is the real experiment.
 - `Docker/Dockerfile`: installs Python, the MuJoCo rendering libraries, and the requirements, then runs `Docker/app.py`.
