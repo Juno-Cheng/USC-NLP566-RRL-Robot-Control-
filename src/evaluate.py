@@ -4,6 +4,8 @@
     results/<run_id>/model.zip  --evaluate.py-->  results/<run_id>/eval.csv
 
 Success uses info["reward_dist"] (minus true distance), not the observation.
+If the run saved vecnormalize.pkl (normalize_obs), its stats are applied
+frozen to every observation after corruption, matching training.
 Seed-level returns go through compute_metrics, then aggregate_seeds.
 
 CLI (called by scripts/run_all.sh):
@@ -18,10 +20,12 @@ from pathlib import Path
 import gymnasium
 import yaml
 from stable_baselines3 import PPO
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from src.corruptions import wrap_env
 from src.metrics import aggregate_seeds, compute_metrics, compute_success
 from src.rolldrop import RollDropPolicy
+from src.train import NORMALIZER_FILE
 
 SEEN_BY_CONDITION = {
     "C0": {"clean"},
@@ -85,20 +89,37 @@ def load_model(model_path):
     return PPO.load(str(model_path), device="cpu")
 
 
-def run_episode(model, env, seed, deterministic, success_distance):
+def load_obs_normalizer(run_dir, env_id):
+    """Frozen observation normalizer for a run, or None if it has no stats.
+
+    Returns VecNormalize.normalize_obs with training off, so evaluation
+    never updates the running mean/variance.
+    """
+    path = Path(run_dir) / NORMALIZER_FILE
+    if not path.is_file():
+        return None
+    venv = DummyVecEnv([lambda: gymnasium.make(env_id)])
+    normalizer = VecNormalize.load(str(path), venv)
+    normalizer.training = False
+    normalizer.norm_reward = False
+    return normalizer.normalize_obs
+
+
+def run_episode(model, env, seed, deterministic, success_distance, obs_transform=None):
     obs, info = env.reset(seed=seed)
     episode_return = 0.0
     terminated = False
     truncated = False
     while not (terminated or truncated):
-        action, _ = model.predict(obs, deterministic=deterministic)
+        policy_obs = obs if obs_transform is None else obs_transform(obs)
+        action, _ = model.predict(policy_obs, deterministic=deterministic)
         obs, reward, terminated, truncated, info = env.step(action)
         episode_return += float(reward)
     success = compute_success(final_distance(info), success_distance)
     return episode_return, success
 
 
-def evaluate_cell(model, eval_config, corruption_type, intensity):
+def evaluate_cell(model, eval_config, corruption_type, intensity, obs_transform=None):
     """One (type, intensity) across eval seeds. Returns aggregate_seeds dict."""
     seed_returns = []
     seed_success_rates = []
@@ -119,6 +140,7 @@ def evaluate_cell(model, eval_config, corruption_type, intensity):
                     seed=seed * 1000 + episode,
                     deterministic=eval_config["deterministic"],
                     success_distance=eval_config["success_distance"],
+                    obs_transform=obs_transform,
                 )
                 episode_returns.append(ret)
                 success_flags.append(ok)
@@ -135,10 +157,13 @@ def evaluate_run(run_dir, eval_config):
     with open(run_dir / "config.yaml") as f:
         train_config = yaml.safe_load(f)
     model = load_model(run_dir / "model.zip")
+    obs_transform = load_obs_normalizer(run_dir, eval_config["env_id"])
     rows = []
     for corruption in eval_config["corruptions"]:
         for intensity in corruption["intensities"]:
-            agg = evaluate_cell(model, eval_config, corruption["type"], intensity)
+            agg = evaluate_cell(
+                model, eval_config, corruption["type"], intensity, obs_transform
+            )
             rows.append(
                 {
                     "run_id": run_dir.name,

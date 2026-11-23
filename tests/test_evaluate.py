@@ -1,16 +1,97 @@
 import csv
+import math
 from pathlib import Path
 
+import gymnasium
+import numpy as np
 import pytest
+import yaml
 
 from src.evaluate import (
     CSV_FIELDS,
     discover_runs,
+    evaluate_run,
     final_distance,
     is_seen,
+    load_obs_normalizer,
     parse_args,
+    run_episode,
     write_eval_csv,
 )
+from src.train import train
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def normalized_run(tmp_path):
+    """Tiny C0 run trained with normalize_obs, so vecnormalize.pkl exists."""
+    config = yaml.safe_load((ROOT / "configs" / "clean.yaml").read_text())
+    config["normalize_obs"] = True
+    return train(config, timesteps=256, n_steps=64, results_root=tmp_path)
+
+
+def test_load_obs_normalizer_returns_none_without_stats(tmp_path):
+    assert load_obs_normalizer(tmp_path, "Reacher-v5") is None
+
+
+def test_load_obs_normalizer_normalizes(tmp_path):
+    run_dir = normalized_run(tmp_path)
+    transform = load_obs_normalizer(run_dir, "Reacher-v5")
+    rms = transform.__self__.obs_rms
+    env = gymnasium.make("Reacher-v5")
+    obs, _ = env.reset(seed=0)
+    env.close()
+    expected = np.clip((obs - rms.mean) / np.sqrt(rms.var + 1e-8), -10, 10)
+    assert np.allclose(transform(obs), expected)
+    assert not np.allclose(transform(obs), obs)
+
+
+def test_obs_normalizer_is_frozen(tmp_path):
+    run_dir = normalized_run(tmp_path)
+    transform = load_obs_normalizer(run_dir, "Reacher-v5")
+    rms = transform.__self__.obs_rms
+    mean, var = rms.mean.copy(), rms.var.copy()
+    obs = np.ones(10, dtype=np.float32)
+    for _ in range(100):
+        transform(obs * 50)
+    assert np.array_equal(rms.mean, mean)
+    assert np.array_equal(rms.var, var)
+
+
+class RecordingModel:
+    def __init__(self):
+        self.seen = []
+
+    def predict(self, obs, deterministic=True):
+        self.seen.append(np.array(obs))
+        return np.zeros(2, dtype=np.float32), None
+
+
+def test_run_episode_applies_obs_transform():
+    model = RecordingModel()
+    env = gymnasium.make("Reacher-v5")
+    try:
+        run_episode(model, env, seed=0, deterministic=True, success_distance=0.05,
+                    obs_transform=lambda o: o * 0)
+    finally:
+        env.close()
+    assert model.seen
+    assert all(not obs.any() for obs in model.seen)
+
+
+def test_evaluate_run_end_to_end_with_normalization(tmp_path):
+    run_dir = normalized_run(tmp_path)
+    eval_config = {
+        "env_id": "Reacher-v5",
+        "episodes": 1,
+        "seeds": [0],
+        "deterministic": True,
+        "success_distance": 0.05,
+        "corruptions": [{"id": "uniform", "type": "uniform", "intensities": [0.0, 0.1]}],
+    }
+    rows = evaluate_run(run_dir, eval_config)
+    assert len(rows) == 2
+    assert all(math.isfinite(row["mean_return"]) for row in rows)
 
 
 def test_parse_args():
