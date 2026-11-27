@@ -2,7 +2,8 @@
 """Train one Reacher-v5 PPO run from a YAML config.
 
 This file is the only training entry point. C0-C3 all go through here.
-The YAML picks the condition. This file does not evaluate or plot.
+The YAML picks the condition. This file does not evaluate. It does write a
+training curve (return, final distance, success) beside the checkpoint.
 
     config.yaml --> make_vec_env --> make_model --> PPO.learn --> results/<run_id>/
 
@@ -18,8 +19,10 @@ CLI (called by scripts/run_all.sh):
 
     python src/train.py --config configs/clean.yaml
     python src/train.py --config configs/clean.yaml --timesteps 10000 --n-steps 256
+    python src/train.py --config configs/clean.yaml --timesteps 1000000 --results-dir results/C0_1m
 
 --timesteps and --n-steps override the YAML for smoke/pilot runs only.
+--results-dir changes where the run folder is written (default ./results).
 
 Writes results/<run_id>/:
 
@@ -28,6 +31,9 @@ Writes results/<run_id>/:
 - manifest.json: seed, package versions, git commit, run_id
 - vecnormalize.pkl: observation normalization stats, only when normalize_obs
   is true. evaluate.py applies them frozen.
+- train.csv: at each rollout end, the rolling window of finished episodes
+  (return, final fingertip distance, success rate)
+- train_curves.png: those three series against timesteps
 
 Optional config fields (defaults reproduce the original single-env setup):
 n_envs (1), ent_coef (0.0), normalize_obs (false).
@@ -41,7 +47,9 @@ policy with dropout on during rollouts and off during updates.
 """
 
 import argparse
+import csv
 import json
+import statistics
 import subprocess
 from importlib import metadata
 from pathlib import Path
@@ -49,6 +57,7 @@ from pathlib import Path
 import gymnasium
 import yaml
 from stable_baselines3 import PPO
+from stable_baselines3.common.callbacks import BaseCallback, CallbackList
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
@@ -56,6 +65,16 @@ from src.corruptions import wrap_env
 from src.rolldrop import RollDropPolicy
 
 NORMALIZER_FILE = "vecnormalize.pkl"
+TRAIN_CURVE_FILE = "train.csv"
+TRAIN_CURVE_PLOT = "train_curves.png"
+# Same cutoff as configs/eval.yaml and docs/SPEC.md.
+SUCCESS_DISTANCE = 0.05
+TRAIN_CURVE_FIELDS = (
+    "timesteps",
+    "mean_return",
+    "mean_final_distance",
+    "success_rate",
+)
 
 
 def parse_args(argv=None):
@@ -63,12 +82,13 @@ def parse_args(argv=None):
 
     Input: argv list, or None to use sys.argv.
     Output: namespace with config (path), timesteps (int or None),
-    n_steps (int or None).
+    n_steps (int or None), results_dir (path or None).
     """
     parser = argparse.ArgumentParser(description="Train one condition from a config.")
     parser.add_argument("--config", required=True)
     parser.add_argument("--timesteps", type=int, default=None)
     parser.add_argument("--n-steps", type=int, default=None, dest="n_steps")
+    parser.add_argument("--results-dir", default=None, dest="results_dir")
     return parser.parse_args(argv)
 
 
@@ -129,7 +149,10 @@ def make_vec_env(config):
     n_envs = config.get("n_envs", 1)
     # Monitor records episode returns for SB3's logs and callbacks. SB3 adds it
     # itself for a single env, but not for an env that is already vectorized.
-    env = DummyVecEnv([lambda i=i: Monitor(make_env(config, i)) for i in range(n_envs)])
+    env = DummyVecEnv([
+        lambda i=i: Monitor(make_env(config, i), info_keywords=("reward_dist",))
+        for i in range(n_envs)
+    ])
     if config.get("normalize_obs", False):
         env = VecNormalize(env, norm_obs=True, norm_reward=False)
     return env
@@ -168,6 +191,81 @@ def make_model(env, config):
         seed=config["seed"],
         tensorboard_log=None,
     )
+
+
+def training_curve_row(episodes, timesteps):
+    """One curve point from a window of finished episodes.
+
+    Distance is -reward_dist, matching evaluate.final_distance. An episode
+    counts as a success when that distance is under SUCCESS_DISTANCE.
+    """
+    distances = [-float(episode["reward_dist"]) for episode in episodes]
+    return {
+        "timesteps": timesteps,
+        "mean_return": statistics.fmean(float(episode["r"]) for episode in episodes),
+        "mean_final_distance": statistics.fmean(distances),
+        "success_rate": sum(distance < SUCCESS_DISTANCE for distance in distances) / len(distances),
+    }
+
+
+class TrainCurveCallback(BaseCallback):
+    """Appends a rolling training-curve row at the end of each rollout."""
+
+    def __init__(self, log_path):
+        super().__init__()
+        self.log_path = Path(log_path)
+        self.rows = []
+        self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(self.log_path, "w", newline="") as log_file:
+            csv.DictWriter(log_file, TRAIN_CURVE_FIELDS).writeheader()
+
+    def _on_step(self):
+        return True
+
+    def _on_rollout_end(self):
+        buffer = self.model.ep_info_buffer
+        if not buffer:
+            return
+        row = training_curve_row(buffer, self.num_timesteps)
+        self.rows.append(row)
+        with open(self.log_path, "a", newline="") as log_file:
+            writer = csv.DictWriter(log_file, TRAIN_CURVE_FIELDS)
+            writer.writerow(row)
+
+
+def plot_train_curves(rows, out_path):
+    """Save return, final distance, and success against timesteps."""
+    if not rows:
+        return None
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    steps = [row["timesteps"] for row in rows]
+    fig, axes = plt.subplots(1, 3, figsize=(12, 3.5))
+    series = (
+        ("mean_return", "mean return"),
+        ("mean_final_distance", "mean final distance"),
+        ("success_rate", "success rate"),
+    )
+    for ax, (key, label) in zip(axes, series):
+        ax.plot(steps, [row[key] for row in rows])
+        ax.set_xlabel("timesteps")
+        ax.set_ylabel(label)
+        ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    out_path = Path(out_path)
+    fig.savefig(out_path)
+    plt.close(fig)
+    return out_path
+
+
+def _with_curve_callback(curve, extra):
+    """The curve logger, plus any caller callback (for example tuning)."""
+    if extra is None:
+        return curve
+    return CallbackList([curve, extra])
 
 
 def write_outputs(run_dir, model, config):
@@ -224,6 +322,8 @@ def train(config, timesteps=None, n_steps=None, results_root=None, callback=None
     # Folder for this run, e.g. results/C0_clean_seed0.
     root = Path(results_root) if results_root is not None else Path.cwd() / "results"
     run_dir = root / make_run_id(config)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    curve = TrainCurveCallback(run_dir / TRAIN_CURVE_FILE)
 
     # Build Reacher-v5. and add corruption to the observations as a setting in the model.
     env = make_vec_env(config)
@@ -232,8 +332,12 @@ def train(config, timesteps=None, n_steps=None, results_root=None, callback=None
     try:
         # PPO trainer + network. Same constructor for C0-C2.
         model = make_model(env, config)
-        model.learn(total_timesteps=config["total_timesteps"], callback=callback)
+        model.learn(
+            total_timesteps=config["total_timesteps"],
+            callback=_with_curve_callback(curve, callback),
+        )
         write_outputs(run_dir, model, config)
+        plot_train_curves(curve.rows, run_dir / TRAIN_CURVE_PLOT)
     finally:
         env.close()
     return run_dir
@@ -242,7 +346,12 @@ def train(config, timesteps=None, n_steps=None, results_root=None, callback=None
 def main(argv=None):
     args = parse_args(argv)
     config = load_config(args.config)
-    run_dir = train(config, timesteps=args.timesteps, n_steps=args.n_steps)
+    run_dir = train(
+        config,
+        timesteps=args.timesteps,
+        n_steps=args.n_steps,
+        results_root=args.results_dir,
+    )
     print(f"saved {run_dir}")
 
 

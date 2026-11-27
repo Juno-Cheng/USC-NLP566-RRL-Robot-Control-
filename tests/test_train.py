@@ -1,3 +1,4 @@
+import csv
 import json
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -6,11 +7,13 @@ import gymnasium
 import numpy as np
 import pytest
 import yaml
+from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import VecNormalize
 
 from src.corruptions import CorruptObservation
 from src.train import (
     NORMALIZER_FILE,
+    TrainCurveCallback,
     load_config,
     main,
     make_env,
@@ -19,6 +22,7 @@ from src.train import (
     make_vec_env,
     parse_args,
     train,
+    training_curve_row,
     write_outputs,
 )
 
@@ -45,6 +49,7 @@ def test_parse_args_reads_config_path():
     assert args.config == "configs/clean.yaml"
     assert args.timesteps is None
     assert args.n_steps is None
+    assert args.results_dir is None
 
 
 def test_parse_args_reads_overrides():
@@ -162,7 +167,10 @@ def test_train_applies_overrides_and_learns(tmp_path, monkeypatch):
 
     assert config["total_timesteps"] == 128
     assert config["n_steps"] == 64
-    fake_model.learn.assert_called_once_with(total_timesteps=128, callback=None)
+    fake_model.learn.assert_called_once()
+    learn_kwargs = fake_model.learn.call_args.kwargs
+    assert learn_kwargs["total_timesteps"] == 128
+    assert isinstance(learn_kwargs["callback"], TrainCurveCallback)
     fake_env.close.assert_called_once()
     assert Path(run_dir) == tmp_path / "results" / "C0_clean_seed0"
 
@@ -175,6 +183,44 @@ def without_new_fields(config):
     for key in ("n_envs", "ent_coef", "normalize_obs"):
         config.pop(key, None)
     return config
+
+
+def test_training_curve_row_distance_and_success():
+    episodes = [
+        {"r": -4.0, "reward_dist": -0.04},
+        {"r": -8.0, "reward_dist": -0.10},
+    ]
+    row = training_curve_row(episodes, 2048)
+    assert row["timesteps"] == 2048
+    assert row["mean_return"] == pytest.approx(-6.0)
+    assert row["mean_final_distance"] == pytest.approx(0.07)
+    assert row["success_rate"] == pytest.approx(0.5)
+
+
+def test_curve_callback_appends_logged_window(tmp_path):
+    callback = TrainCurveCallback(tmp_path / "train.csv")
+    callback.model = MagicMock()
+    callback.model.ep_info_buffer = [
+        {"r": -4.0, "reward_dist": -0.02},
+        {"r": -5.0, "reward_dist": -0.20},
+    ]
+    callback.num_timesteps = 1024
+    callback._on_rollout_end()
+    assert callback.rows[0]["mean_final_distance"] == pytest.approx(0.11)
+    assert callback.rows[0]["success_rate"] == pytest.approx(0.5)
+    with open(tmp_path / "train.csv", newline="") as log_file:
+        loaded = list(csv.DictReader(log_file))
+    assert loaded[0]["timesteps"] == "1024"
+
+
+def test_monitor_records_reward_dist():
+    env = make_vec_env(clean_config())
+    try:
+        monitor = env.venv.envs[0]
+        assert isinstance(monitor, Monitor)
+        assert "reward_dist" in monitor.info_keywords
+    finally:
+        env.close()
 
 
 def test_make_vec_env_defaults_to_one_plain_copy():
@@ -255,6 +301,7 @@ def test_training_records_episode_returns(tmp_path):
         model = make_model(env, config)
         model.learn(total_timesteps=256)
         assert len(model.ep_info_buffer) > 0
+        assert "reward_dist" in model.ep_info_buffer[0]
     finally:
         env.close()
 
@@ -271,7 +318,7 @@ def test_c3_trains_with_vec_env_and_normalization(tmp_path):
 def test_main_loads_config_and_calls_train(monkeypatch):
     called = {}
 
-    def fake_train(config, timesteps=None, n_steps=None):
+    def fake_train(config, timesteps=None, n_steps=None, results_root=None, callback=None):
         called["config"] = config
         called["timesteps"] = timesteps
         called["n_steps"] = n_steps
