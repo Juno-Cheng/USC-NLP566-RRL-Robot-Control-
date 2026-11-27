@@ -1,15 +1,18 @@
-# C2. Frozen on Nov 1.
+# C2. Frozen on Nov 1; PPO settings re-frozen on Nov 23 from tuning/summary.json (tuned on C0, clean only).
 condition: C2
 name: obs_dropout_aug
 env_id: Reacher-v5
 algo: ppo
 seed: 0
 total_timesteps: 200000
-n_steps: 2048
+n_steps: 1024
 batch_size: 64
 n_epochs: 10
 learning_rate: 0.0003
 gamma: 0.99
+ent_coef: 0.001
+n_envs: 1
+normalize_obs: true
 net_arch: [64, 64]
 train_corruption:
   type: dropout

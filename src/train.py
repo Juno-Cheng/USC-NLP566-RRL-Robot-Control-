@@ -4,7 +4,10 @@
 This file is the only training entry point. C0-C3 all go through here.
 The YAML picks the condition. This file does not evaluate or plot.
 
-    config.yaml --> make_env --> make_model --> PPO.learn --> results/<run_id>/
+    config.yaml --> make_vec_env --> make_model --> PPO.learn --> results/<run_id>/
+
+    make_vec_env runs n_envs copies of make_env (corruption seed = seed + i),
+    then VecNormalize on observations when normalize_obs is true.
 
     C0 / C3: wrap_env is a no-op (train_corruption.type is none)
     C1 / C2: wrap_env from src/corruptions.py corrupts observations
@@ -23,6 +26,11 @@ Writes results/<run_id>/:
 - model.zip: SB3 checkpoint, loaded later by evaluate.py
 - config.yaml: copy of the config actually used (including CLI overrides)
 - manifest.json: seed, package versions, git commit, run_id
+- vecnormalize.pkl: observation normalization stats, only when normalize_obs
+  is true. evaluate.py applies them frozen.
+
+Optional config fields (defaults reproduce the original single-env setup):
+n_envs (1), ent_coef (0.0), normalize_obs (false).
 
 run_id: {condition}_{name}_seed{seed}, e.g. C0_clean_seed0.
 sweep_rolldrop.py should add _p{value} so C3 sweep runs do not overwrite.
@@ -41,10 +49,13 @@ from pathlib import Path
 import gymnasium
 import yaml
 from stable_baselines3 import PPO
-from stable_baselines3.common.vec_env import SubprocVecEnv
+from stable_baselines3.common.monitor import Monitor
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from src.corruptions import wrap_env
 from src.rolldrop import RollDropPolicy
+
+NORMALIZER_FILE = "vecnormalize.pkl"
 
 
 def parse_args(argv=None):
@@ -87,11 +98,13 @@ def make_run_id(config):
     return f"{config['condition']}_{config['name']}_seed{config['seed']}"
 
 
-def make_env(config):
+def make_env(config, index=0):
     """Build Reacher-v5 model and apply train_corruption.
 
     Input: config dict.
     Output: Gymnasium env. C0/C3 get the plain env. C1/C2 get wrap_env.
+    index: which parallel copy this is. Its corruption seed is seed + index,
+    so parallel copies never share a noise stream.
 
     wrap_env(env, type, intensity, seed) lives in src/corruptions.py.
     It returns env unchanged when type is none or intensity is 0.
@@ -103,7 +116,23 @@ def make_env(config):
     # C0/C3: type is none, so wrap_env returns this env unchanged.
 
     # Creates a ObservationWrapper class that will be passed to the PPO model as the environment
-    return wrap_env(env, corr["type"], corr["intensity"], config["seed"])
+    return wrap_env(env, corr["type"], corr["intensity"], config["seed"] + index)
+
+
+def make_vec_env(config):
+    """Build the vectorized training env.
+
+    n_envs copies of make_env in a DummyVecEnv. Corruption happens inside
+    each copy, before VecNormalize, like a noisy sensor feeding a policy that
+    rescales its inputs. Rewards are never normalized.
+    """
+    n_envs = config.get("n_envs", 1)
+    # Monitor records episode returns for SB3's logs and callbacks. SB3 adds it
+    # itself for a single env, but not for an env that is already vectorized.
+    env = DummyVecEnv([lambda i=i: Monitor(make_env(config, i)) for i in range(n_envs)])
+    if config.get("normalize_obs", False):
+        env = VecNormalize(env, norm_obs=True, norm_reward=False)
+    return env
 
 
 def make_model(env, config):
@@ -113,7 +142,7 @@ def make_model(env, config):
     Output: stable_baselines3.PPO.
 
     Shared across C0-C3: n_steps, batch_size, n_epochs, learning_rate,
-    gamma, net_arch, seed. algo must be ppo.
+    gamma, net_arch, seed, ent_coef (default 0.0). algo must be ppo.
 
     C3: RollDropPolicy from src/rolldrop.py when dropout_p > 0.
     Dropout runs in policy.forward (rollouts) and not in evaluate_actions (updates).
@@ -134,6 +163,7 @@ def make_model(env, config):
         n_epochs=config["n_epochs"],
         learning_rate=config["learning_rate"],
         gamma=config["gamma"],
+        ent_coef=config.get("ent_coef", 0.0),
         policy_kwargs=policy_kwargs,
         seed=config["seed"],
         tensorboard_log=None,
@@ -167,12 +197,19 @@ def write_outputs(run_dir, model, config):
     }
     with open(run_dir / "manifest.json", "w") as f:
         json.dump(manifest, f, indent=2)
+    normalizer_path = run_dir / NORMALIZER_FILE
+    if config.get("normalize_obs", False):
+        model.get_vec_normalize_env().save(str(normalizer_path))
+    else:
+        # A rerun of the same run_id without normalization must not leave old stats.
+        normalizer_path.unlink(missing_ok=True)
 
 
-def train(config, timesteps=None, n_steps=None):
+def train(config, timesteps=None, n_steps=None, results_root=None, callback=None):
     """Run one full training job.
 
-    Input: config dict, optional CLI overrides.
+    Input: config dict, optional CLI overrides, optional results_root
+    (default ./results) and SB3 callback passed to model.learn.
     Output: Path to results/<run_id>/.
 
     Apply overrides, then make_env, make_model, model.learn, write_outputs.
@@ -185,16 +222,17 @@ def train(config, timesteps=None, n_steps=None):
         config["n_steps"] = n_steps
 
     # Folder for this run, e.g. results/C0_clean_seed0.
-    run_dir = Path.cwd() / "results" / make_run_id(config)
+    root = Path(results_root) if results_root is not None else Path.cwd() / "results"
+    run_dir = root / make_run_id(config)
 
     # Build Reacher-v5. and add corruption to the observations as a setting in the model.
-    env = make_env(config)
+    env = make_vec_env(config)
 
     # PPO trainer + network. Same constructor for C0-C2.
     try:
         # PPO trainer + network. Same constructor for C0-C2.
         model = make_model(env, config)
-        model.learn(total_timesteps=config["total_timesteps"])
+        model.learn(total_timesteps=config["total_timesteps"], callback=callback)
         write_outputs(run_dir, model, config)
     finally:
         env.close()

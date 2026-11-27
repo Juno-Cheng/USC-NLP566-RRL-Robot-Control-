@@ -1,0 +1,38 @@
+{
+  "winner": {
+    "learning_rate": 0.0003,
+    "n_steps": 1024,
+    "ent_coef": 0.001,
+    "n_envs": 1,
+    "normalize_obs": true
+  },
+  "mean_return": -4.635363539189116,
+  "mean_success_rate": 0.6633333333333333,
+  "n_seeds": 5,
+  "still_improving": true,
+  "top_k": [
+    {
+      "learning_rate": 0.0003,
+      "n_steps": 1024,
+      "ent_coef": 0.001,
+      "n_envs": 1,
+      "normalize_obs": true
+    },
+    {
+      "learning_rate": 0.0001,
+      "n_steps": 1024,
+      "ent_coef": 0.0,
+      "n_envs": 1,
+      "normalize_obs": true
+    },
+    {
+      "learning_rate": 0.0001,
+      "n_steps": 1024,
+      "ent_coef": 0.001,
+      "n_envs": 1,
+      "normalize_obs": true
+    }
+  ],
+  "still_improving_mean_gain": 0.357,
+  "still_improving_note": "Recomputed from tuning/winner_check.csv (winner rerun on seeds 100-104 after the Monitor fix; validation returns reproduced exactly). Rounds 1-2 ran before the fix, so their train_return columns are nan."
+}
