@@ -1,0 +1,646 @@
+{
+  "launches": [
+    {
+      "started_at": "2026-11-28T09:11:34+00:00",
+      "argv": [
+        "scripts/train_seeds.py",
+        "--configs",
+        "configs/clean.yaml",
+        "configs/gaussian_aug.yaml",
+        "configs/obs_dropout_aug.yaml",
+        "configs/rolldrop.yaml",
+        "--seeds",
+        "0",
+        "--timesteps",
+        "1000000",
+        "--results-dir",
+        "results/final_1m",
+        "--workers",
+        "4"
+      ],
+      "git_commit": "6ec118b42d30e2b2789d37c5a19da59e0fa44bb9",
+      "git_changed_files": [],
+      "git_untracked_files": [
+        "results/final_1m/logs/monitor.csv"
+      ],
+      "seeds": [
+        0
+      ],
+      "timesteps": 1000000,
+      "workers": 4,
+      "configs": {
+        "configs/clean.yaml": {
+          "condition": "C0",
+          "name": "clean",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "none",
+            "intensity": 0.0
+          },
+          "rolldrop": {
+            "dropout_p": 0.0
+          }
+        },
+        "configs/gaussian_aug.yaml": {
+          "condition": "C1",
+          "name": "gaussian_aug",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "gaussian",
+            "intensity": 0.1
+          },
+          "rolldrop": {
+            "dropout_p": 0.0
+          }
+        },
+        "configs/obs_dropout_aug.yaml": {
+          "condition": "C2",
+          "name": "obs_dropout_aug",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "dropout",
+            "intensity": 0.2
+          },
+          "rolldrop": {
+            "dropout_p": 0.0
+          }
+        },
+        "configs/rolldrop.yaml": {
+          "condition": "C3",
+          "name": "rolldrop",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "none",
+            "intensity": 0.0
+          },
+          "rolldrop": {
+            "dropout_p": 0.1,
+            "sweep_p": [
+              0.05,
+              0.1,
+              0.2,
+              0.3
+            ]
+          }
+        }
+      },
+      "pending_runs": [
+        "C0_clean_seed0",
+        "C1_gaussian_aug_seed0",
+        "C2_obs_dropout_aug_seed0",
+        "C3_rolldrop_seed0"
+      ],
+      "skipped_finished_runs": [],
+      "versions": {
+        "torch": "2.5.1+cpu",
+        "stable-baselines3": "2.8.0",
+        "gymnasium": "1.2.3",
+        "mujoco": "3.17.0",
+        "numpy": "2.2.6"
+      },
+      "python": "3.10.22",
+      "host": {
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+        "cpu_count": 24
+      }
+    },
+    {
+      "started_at": "2026-11-28T09:25:24+00:00",
+      "argv": [
+        "scripts/train_seeds.py",
+        "--configs",
+        "configs/clean.yaml",
+        "configs/gaussian_aug.yaml",
+        "configs/obs_dropout_aug.yaml",
+        "configs/rolldrop.yaml",
+        "--seeds",
+        "1",
+        "2",
+        "--timesteps",
+        "1000000",
+        "--results-dir",
+        "results/final_1m",
+        "--workers",
+        "8"
+      ],
+      "git_commit": "6ec118b42d30e2b2789d37c5a19da59e0fa44bb9",
+      "git_changed_files": [],
+      "git_untracked_files": [
+        "results/final_1m/C0_clean_seed0/config.yaml",
+        "results/final_1m/C0_clean_seed0/manifest.json",
+        "results/final_1m/C0_clean_seed0/model.zip",
+        "results/final_1m/C0_clean_seed0/train.csv",
+        "results/final_1m/C0_clean_seed0/train_curves.png",
+        "results/final_1m/C0_clean_seed0/vecnormalize.pkl",
+        "results/final_1m/C1_gaussian_aug_seed0/config.yaml",
+        "results/final_1m/C1_gaussian_aug_seed0/manifest.json",
+        "results/final_1m/C1_gaussian_aug_seed0/model.zip",
+        "results/final_1m/C1_gaussian_aug_seed0/train.csv",
+        "results/final_1m/C1_gaussian_aug_seed0/train_curves.png",
+        "results/final_1m/C1_gaussian_aug_seed0/vecnormalize.pkl",
+        "results/final_1m/C2_obs_dropout_aug_seed0/config.yaml",
+        "results/final_1m/C2_obs_dropout_aug_seed0/manifest.json",
+        "results/final_1m/C2_obs_dropout_aug_seed0/model.zip",
+        "results/final_1m/C2_obs_dropout_aug_seed0/train.csv",
+        "results/final_1m/C2_obs_dropout_aug_seed0/train_curves.png",
+        "results/final_1m/C2_obs_dropout_aug_seed0/vecnormalize.pkl",
+        "results/final_1m/C3_rolldrop_seed0/train.csv",
+        "results/final_1m/experiment.json",
+        "results/final_1m/logs/host_monitor.csv",
+        "results/final_1m/logs/monitor.csv",
+        "results/final_1m/runs.csv"
+      ],
+      "seeds": [
+        1,
+        2
+      ],
+      "timesteps": 1000000,
+      "workers": 8,
+      "configs": {
+        "configs/clean.yaml": {
+          "condition": "C0",
+          "name": "clean",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "none",
+            "intensity": 0.0
+          },
+          "rolldrop": {
+            "dropout_p": 0.0
+          }
+        },
+        "configs/gaussian_aug.yaml": {
+          "condition": "C1",
+          "name": "gaussian_aug",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "gaussian",
+            "intensity": 0.1
+          },
+          "rolldrop": {
+            "dropout_p": 0.0
+          }
+        },
+        "configs/obs_dropout_aug.yaml": {
+          "condition": "C2",
+          "name": "obs_dropout_aug",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "dropout",
+            "intensity": 0.2
+          },
+          "rolldrop": {
+            "dropout_p": 0.0
+          }
+        },
+        "configs/rolldrop.yaml": {
+          "condition": "C3",
+          "name": "rolldrop",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "none",
+            "intensity": 0.0
+          },
+          "rolldrop": {
+            "dropout_p": 0.1,
+            "sweep_p": [
+              0.05,
+              0.1,
+              0.2,
+              0.3
+            ]
+          }
+        }
+      },
+      "pending_runs": [
+        "C0_clean_seed1",
+        "C0_clean_seed2",
+        "C1_gaussian_aug_seed1",
+        "C1_gaussian_aug_seed2",
+        "C2_obs_dropout_aug_seed1",
+        "C2_obs_dropout_aug_seed2",
+        "C3_rolldrop_seed1",
+        "C3_rolldrop_seed2"
+      ],
+      "skipped_finished_runs": [],
+      "versions": {
+        "torch": "2.5.1+cpu",
+        "stable-baselines3": "2.8.0",
+        "gymnasium": "1.2.3",
+        "mujoco": "3.17.0",
+        "numpy": "2.2.6"
+      },
+      "python": "3.10.22",
+      "host": {
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+        "cpu_count": 24
+      }
+    },
+    {
+      "started_at": "2026-11-28T10:27:38+00:00",
+      "argv": [
+        "scripts/train_seeds.py",
+        "--configs",
+        "configs/clean.yaml",
+        "configs/gaussian_aug.yaml",
+        "configs/obs_dropout_aug.yaml",
+        "configs/rolldrop.yaml",
+        "--seeds",
+        "3",
+        "4",
+        "--timesteps",
+        "1000000",
+        "--results-dir",
+        "results/final_1m",
+        "--workers",
+        "8"
+      ],
+      "git_commit": "6ec118b42d30e2b2789d37c5a19da59e0fa44bb9",
+      "git_changed_files": [],
+      "git_untracked_files": [
+        "results/final_1m/C0_clean_seed0/config.yaml",
+        "results/final_1m/C0_clean_seed0/eval.csv",
+        "results/final_1m/C0_clean_seed0/manifest.json",
+        "results/final_1m/C0_clean_seed0/model.zip",
+        "results/final_1m/C0_clean_seed0/train.csv",
+        "results/final_1m/C0_clean_seed0/train_curves.png",
+        "results/final_1m/C0_clean_seed0/vecnormalize.pkl",
+        "results/final_1m/C0_clean_seed1/config.yaml",
+        "results/final_1m/C0_clean_seed1/eval.csv",
+        "results/final_1m/C0_clean_seed1/manifest.json",
+        "results/final_1m/C0_clean_seed1/model.zip",
+        "results/final_1m/C0_clean_seed1/train.csv",
+        "results/final_1m/C0_clean_seed1/train_curves.png",
+        "results/final_1m/C0_clean_seed1/vecnormalize.pkl",
+        "results/final_1m/C0_clean_seed2/config.yaml",
+        "results/final_1m/C0_clean_seed2/eval.csv",
+        "results/final_1m/C0_clean_seed2/manifest.json",
+        "results/final_1m/C0_clean_seed2/model.zip",
+        "results/final_1m/C0_clean_seed2/train.csv",
+        "results/final_1m/C0_clean_seed2/train_curves.png",
+        "results/final_1m/C0_clean_seed2/vecnormalize.pkl",
+        "results/final_1m/C1_gaussian_aug_seed0/config.yaml",
+        "results/final_1m/C1_gaussian_aug_seed0/eval.csv",
+        "results/final_1m/C1_gaussian_aug_seed0/manifest.json",
+        "results/final_1m/C1_gaussian_aug_seed0/model.zip",
+        "results/final_1m/C1_gaussian_aug_seed0/train.csv",
+        "results/final_1m/C1_gaussian_aug_seed0/train_curves.png",
+        "results/final_1m/C1_gaussian_aug_seed0/vecnormalize.pkl",
+        "results/final_1m/C1_gaussian_aug_seed1/config.yaml",
+        "results/final_1m/C1_gaussian_aug_seed1/eval.csv",
+        "results/final_1m/C1_gaussian_aug_seed1/manifest.json",
+        "results/final_1m/C1_gaussian_aug_seed1/model.zip",
+        "results/final_1m/C1_gaussian_aug_seed1/train.csv",
+        "results/final_1m/C1_gaussian_aug_seed1/train_curves.png",
+        "results/final_1m/C1_gaussian_aug_seed1/vecnormalize.pkl",
+        "results/final_1m/C1_gaussian_aug_seed2/config.yaml",
+        "results/final_1m/C1_gaussian_aug_seed2/eval.csv",
+        "results/final_1m/C1_gaussian_aug_seed2/manifest.json",
+        "results/final_1m/C1_gaussian_aug_seed2/model.zip",
+        "results/final_1m/C1_gaussian_aug_seed2/train.csv",
+        "results/final_1m/C1_gaussian_aug_seed2/train_curves.png",
+        "results/final_1m/C1_gaussian_aug_seed2/vecnormalize.pkl",
+        "results/final_1m/C2_obs_dropout_aug_seed0/config.yaml",
+        "results/final_1m/C2_obs_dropout_aug_seed0/eval.csv",
+        "results/final_1m/C2_obs_dropout_aug_seed0/manifest.json",
+        "results/final_1m/C2_obs_dropout_aug_seed0/model.zip",
+        "results/final_1m/C2_obs_dropout_aug_seed0/train.csv",
+        "results/final_1m/C2_obs_dropout_aug_seed0/train_curves.png",
+        "results/final_1m/C2_obs_dropout_aug_seed0/vecnormalize.pkl",
+        "results/final_1m/C2_obs_dropout_aug_seed1/config.yaml",
+        "results/final_1m/C2_obs_dropout_aug_seed1/eval.csv",
+        "results/final_1m/C2_obs_dropout_aug_seed1/manifest.json",
+        "results/final_1m/C2_obs_dropout_aug_seed1/model.zip",
+        "results/final_1m/C2_obs_dropout_aug_seed1/train.csv",
+        "results/final_1m/C2_obs_dropout_aug_seed1/train_curves.png",
+        "results/final_1m/C2_obs_dropout_aug_seed1/vecnormalize.pkl",
+        "results/final_1m/C2_obs_dropout_aug_seed2/config.yaml",
+        "results/final_1m/C2_obs_dropout_aug_seed2/eval.csv",
+        "results/final_1m/C2_obs_dropout_aug_seed2/manifest.json",
+        "results/final_1m/C2_obs_dropout_aug_seed2/model.zip",
+        "results/final_1m/C2_obs_dropout_aug_seed2/train.csv",
+        "results/final_1m/C2_obs_dropout_aug_seed2/train_curves.png",
+        "results/final_1m/C2_obs_dropout_aug_seed2/vecnormalize.pkl",
+        "results/final_1m/C3_rolldrop_seed0/config.yaml",
+        "results/final_1m/C3_rolldrop_seed0/eval.csv",
+        "results/final_1m/C3_rolldrop_seed0/manifest.json",
+        "results/final_1m/C3_rolldrop_seed0/model.zip",
+        "results/final_1m/C3_rolldrop_seed0/train.csv",
+        "results/final_1m/C3_rolldrop_seed0/train_curves.png",
+        "results/final_1m/C3_rolldrop_seed0/vecnormalize.pkl",
+        "results/final_1m/C3_rolldrop_seed1/config.yaml",
+        "results/final_1m/C3_rolldrop_seed1/eval.csv",
+        "results/final_1m/C3_rolldrop_seed1/manifest.json",
+        "results/final_1m/C3_rolldrop_seed1/model.zip",
+        "results/final_1m/C3_rolldrop_seed1/train.csv",
+        "results/final_1m/C3_rolldrop_seed1/train_curves.png",
+        "results/final_1m/C3_rolldrop_seed1/vecnormalize.pkl",
+        "results/final_1m/C3_rolldrop_seed2/config.yaml",
+        "results/final_1m/C3_rolldrop_seed2/eval.csv",
+        "results/final_1m/C3_rolldrop_seed2/manifest.json",
+        "results/final_1m/C3_rolldrop_seed2/model.zip",
+        "results/final_1m/C3_rolldrop_seed2/train.csv",
+        "results/final_1m/C3_rolldrop_seed2/train_curves.png",
+        "results/final_1m/C3_rolldrop_seed2/vecnormalize.pkl",
+        "results/final_1m/eval_config_used.yaml",
+        "results/final_1m/eval_git_commit.txt",
+        "results/final_1m/experiment.json",
+        "results/final_1m/logs/batch1_checksums.sha256",
+        "results/final_1m/logs/batch1_snapshot/C0_clean_seed0/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/C0_clean_seed1/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/C0_clean_seed2/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/C1_gaussian_aug_seed0/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/C1_gaussian_aug_seed1/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/C1_gaussian_aug_seed2/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/C2_obs_dropout_aug_seed0/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/C2_obs_dropout_aug_seed1/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/C2_obs_dropout_aug_seed2/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/C3_rolldrop_seed0/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/C3_rolldrop_seed1/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/C3_rolldrop_seed2/eval.csv",
+        "results/final_1m/logs/batch1_snapshot/eval_config_used.yaml",
+        "results/final_1m/logs/batch1_snapshot/eval_git_commit.txt",
+        "results/final_1m/logs/batch1_snapshot/experiment.json",
+        "results/final_1m/logs/batch1_snapshot/poster_table.csv",
+        "results/final_1m/logs/batch1_snapshot/poster_table.md",
+        "results/final_1m/logs/batch1_snapshot/robustness_curves.png",
+        "results/final_1m/logs/batch1_snapshot/runs.csv",
+        "results/final_1m/logs/batch1_snapshot/seen_vs_unseen.csv",
+        "results/final_1m/logs/batch1_snapshot/summary_by_intensity.csv",
+        "results/final_1m/logs/host_monitor.csv",
+        "results/final_1m/logs/monitor.csv",
+        "results/final_1m/poster_table.csv",
+        "results/final_1m/poster_table.md",
+        "results/final_1m/robustness_curves.png",
+        "results/final_1m/runs.csv",
+        "results/final_1m/seen_vs_unseen.csv",
+        "results/final_1m/summary_by_intensity.csv"
+      ],
+      "seeds": [
+        3,
+        4
+      ],
+      "timesteps": 1000000,
+      "workers": 8,
+      "configs": {
+        "configs/clean.yaml": {
+          "condition": "C0",
+          "name": "clean",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "none",
+            "intensity": 0.0
+          },
+          "rolldrop": {
+            "dropout_p": 0.0
+          }
+        },
+        "configs/gaussian_aug.yaml": {
+          "condition": "C1",
+          "name": "gaussian_aug",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "gaussian",
+            "intensity": 0.1
+          },
+          "rolldrop": {
+            "dropout_p": 0.0
+          }
+        },
+        "configs/obs_dropout_aug.yaml": {
+          "condition": "C2",
+          "name": "obs_dropout_aug",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "dropout",
+            "intensity": 0.2
+          },
+          "rolldrop": {
+            "dropout_p": 0.0
+          }
+        },
+        "configs/rolldrop.yaml": {
+          "condition": "C3",
+          "name": "rolldrop",
+          "env_id": "Reacher-v5",
+          "algo": "ppo",
+          "seed": 0,
+          "total_timesteps": 200000,
+          "n_steps": 1024,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "learning_rate": 0.0003,
+          "gamma": 0.99,
+          "ent_coef": 0.001,
+          "n_envs": 1,
+          "normalize_obs": true,
+          "net_arch": [
+            64,
+            64
+          ],
+          "train_corruption": {
+            "type": "none",
+            "intensity": 0.0
+          },
+          "rolldrop": {
+            "dropout_p": 0.1,
+            "sweep_p": [
+              0.05,
+              0.1,
+              0.2,
+              0.3
+            ]
+          }
+        }
+      },
+      "pending_runs": [
+        "C0_clean_seed3",
+        "C0_clean_seed4",
+        "C1_gaussian_aug_seed3",
+        "C1_gaussian_aug_seed4",
+        "C2_obs_dropout_aug_seed3",
+        "C2_obs_dropout_aug_seed4",
+        "C3_rolldrop_seed3",
+        "C3_rolldrop_seed4"
+      ],
+      "skipped_finished_runs": [],
+      "versions": {
+        "torch": "2.5.1+cpu",
+        "stable-baselines3": "2.8.0",
+        "gymnasium": "1.2.3",
+        "mujoco": "3.17.0",
+        "numpy": "2.2.6"
+      },
+      "python": "3.10.22",
+      "host": {
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+        "cpu_count": 24
+      }
+    }
+  ]
+}

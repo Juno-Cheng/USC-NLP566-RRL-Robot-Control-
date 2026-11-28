@@ -1,0 +1,29 @@
+# Final evaluation protocol for the multi-seed retrain (Nov 27). Same as eval.yaml except:
+# - seeds 2000-2009: fresh test seeds, never used before. eval.yaml seeds 0-2 were
+#   used for the midterm results and the Roll-Drop sweep; tuning used training seeds
+#   100-104 and validation seeds 1000-1002; final training seeds are 0-4.
+# - uniform intensities are half-widths a = sqrt(3) * sigma for the gaussian sigmas
+#   below, so at each level uniform and gaussian noise have the same std.
+#   src/corruptions.py is unchanged: uniform intensity is still the half-width.
+# - success_distances adds success rates at 5, 8 and 10 cm; success_distance (5 cm)
+#   still drives mean_success_rate.
+env_id: Reacher-v5
+episodes: 20
+seeds: [2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009]
+deterministic: true
+success_distance: 0.05
+success_distances: [0.05, 0.08, 0.10]
+corruptions:
+  - id: clean
+    type: none
+    intensities: [0.0]
+  - id: gaussian
+    type: gaussian
+    intensities: [0.0, 0.05, 0.1, 0.2, 0.4]
+  - id: dropout
+    type: dropout
+    intensities: [0.0, 0.1, 0.2, 0.4, 0.6]
+  - id: uniform
+    type: uniform
+    # sqrt(3) * [0.0, 0.05, 0.1, 0.2, 0.4]
+    intensities: [0.0, 0.08660254037844387, 0.17320508075688773, 0.34641016151377546, 0.6928203230275509]
