@@ -8,13 +8,24 @@ If the run saved vecnormalize.pkl (normalize_obs), its stats are applied
 frozen to every observation after corruption, matching training.
 Seed-level returns go through compute_metrics, then aggregate_seeds.
 
+Every model sees the same test episodes and the same noise: env reset seeds
+and the corruption seed depend only on the eval seed and episode index, and
+Reacher episodes have a fixed length, so the noise stream lines up across runs.
+
+Columns after CSV_FIELDS (added, existing ones unchanged): noise_std (std of the
+additive noise, empty for none/dropout), mean_final_distance, and one
+success_rate_<n>cm per cutoff in the optional success_distances list
+(default: just success_distance).
+
 CLI (called by scripts/run_all.sh):
 
     python src/evaluate.py --eval-config configs/eval.yaml --results-dir results
+    python src/evaluate.py --eval-config configs/eval_final.yaml --results-dir results/final_1m
 """
 
 import argparse
 import csv
+import statistics
 from pathlib import Path
 
 import gymnasium
@@ -22,7 +33,7 @@ import yaml
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from src.corruptions import wrap_env
+from src.corruptions import noise_std, wrap_env
 from src.metrics import aggregate_seeds, compute_metrics, compute_success
 from src.rolldrop import RollDropPolicy
 from src.train import NORMALIZER_FILE
@@ -46,6 +57,16 @@ CSV_FIELDS = (
     "std_across_seeds",
     "mean_success_rate",
 )
+
+
+def success_distances(eval_config):
+    """Success cutoffs to report, defaulting to the single success_distance."""
+    return list(eval_config.get("success_distances", [eval_config["success_distance"]]))
+
+
+def success_field(distance):
+    """Column name for one cutoff, e.g. 0.08 -> success_rate_8cm."""
+    return f"success_rate_{round(distance * 100)}cm"
 
 
 def parse_args(argv=None):
@@ -107,6 +128,7 @@ def load_obs_normalizer(run_dir, env_id):
 
 
 def run_episode(model, env, seed, deterministic, success_distance, obs_transform=None):
+    """Returns (episode return, success at success_distance, final distance)."""
     obs, info = env.reset(seed=seed)
     episode_return = 0.0
     terminated = False
@@ -116,14 +138,21 @@ def run_episode(model, env, seed, deterministic, success_distance, obs_transform
         action, _ = model.predict(policy_obs, deterministic=deterministic)
         obs, reward, terminated, truncated, info = env.step(action)
         episode_return += float(reward)
-    success = compute_success(final_distance(info), success_distance)
-    return episode_return, success
+    distance = final_distance(info)
+    return episode_return, compute_success(distance, success_distance), distance
 
 
 def evaluate_cell(model, eval_config, corruption_type, intensity, obs_transform=None):
-    """One (type, intensity) across eval seeds. Returns aggregate_seeds dict."""
+    """One (type, intensity) across eval seeds.
+
+    Returns the aggregate_seeds dict plus mean_final_distance and one
+    success_rate_<n>cm entry per cutoff in success_distances(eval_config).
+    """
+    cutoffs = success_distances(eval_config)
     seed_returns = []
     seed_success_rates = []
+    seed_distances = []
+    seed_cutoff_rates = {cutoff: [] for cutoff in cutoffs}
     for seed in eval_config["seeds"]:
         env = wrap_env(
             gymnasium.make(eval_config["env_id"]),
@@ -134,8 +163,9 @@ def evaluate_cell(model, eval_config, corruption_type, intensity, obs_transform=
         try:
             episode_returns = []
             success_flags = []
+            distances = []
             for episode in range(eval_config["episodes"]):
-                ret, ok = run_episode(
+                ret, ok, distance = run_episode(
                     model,
                     env,
                     seed=seed * 1000 + episode,
@@ -145,12 +175,22 @@ def evaluate_cell(model, eval_config, corruption_type, intensity, obs_transform=
                 )
                 episode_returns.append(ret)
                 success_flags.append(ok)
+                distances.append(distance)
             metrics = compute_metrics(episode_returns, success_flags)
             seed_returns.append(metrics["average_return"])
             seed_success_rates.append(metrics["success_rate"])
+            seed_distances.append(statistics.fmean(distances))
+            for cutoff in cutoffs:
+                seed_cutoff_rates[cutoff].append(
+                    statistics.fmean(compute_success(d, cutoff) for d in distances)
+                )
         finally:
             env.close()
-    return aggregate_seeds(seed_returns, seed_success_rates)
+    agg = aggregate_seeds(seed_returns, seed_success_rates)
+    agg["mean_final_distance"] = statistics.fmean(seed_distances)
+    for cutoff in cutoffs:
+        agg[success_field(cutoff)] = statistics.fmean(seed_cutoff_rates[cutoff])
+    return agg
 
 
 def evaluate_run(run_dir, eval_config):
@@ -188,16 +228,26 @@ def evaluate_run(run_dir, eval_config):
                     "mean_return": agg["mean_return"],
                     "std_across_seeds": agg["std_across_seeds"],
                     "mean_success_rate": agg["mean_success_rate"],
+                    "noise_std": noise_std(corruption["type"], intensity),
+                    "mean_final_distance": agg["mean_final_distance"],
+                    **{
+                        success_field(cutoff): agg[success_field(cutoff)]
+                        for cutoff in success_distances(eval_config)
+                    },
                 }
             )
     return rows
 
 
 def write_eval_csv(path, rows):
+    """Write rows with CSV_FIELDS first, then any extra keys in row order."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    fieldnames = list(CSV_FIELDS)
+    if rows:
+        fieldnames += [key for key in rows[0] if key not in CSV_FIELDS]
     with open(path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(rows)
 
