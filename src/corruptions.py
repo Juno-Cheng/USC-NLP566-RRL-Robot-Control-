@@ -13,6 +13,10 @@ Corruption types (intensity 0 always means "no change"):
 - dropout: zero each number with probability = intensity.
 - uniform: add noise drawn evenly from [-intensity, +intensity].
   Uniform is held out: no training condition uses it.
+  Its standard deviation is intensity / sqrt(3), so at the same intensity it is
+  milder than gaussian. configs/eval_final.yaml matches the two by std: each
+  uniform half-width is sqrt(3) * sigma for a gaussian sigma. noise_std() gives
+  the std of any setting.
 
 Example: one observation (10 values, positions in meters) before and after
 each corruption. Noise values are illustrative; a fresh draw happens every step.
@@ -52,6 +56,8 @@ Score success from info["reward_dist"] (minus the true distance), never from
 the corrupted observation.
 """
 
+import math
+
 import gymnasium
 import numpy
 
@@ -83,6 +89,25 @@ def apply_corruption(obs, corruption_type, intensity, rng):
 
     # Only "uniform" is left.
     return obs + rng.uniform(-intensity, intensity, size=obs.shape)
+
+
+def noise_std(corruption_type, intensity):
+    """Standard deviation of the additive noise for one setting, or None.
+
+    gaussian: the intensity is the std. uniform: the intensity is the
+    half-width a of [-a, a], whose std is a / sqrt(3). none and dropout add no
+    zero-mean noise, so they have no std to compare and return None.
+    Does not change how apply_corruption reads intensity.
+    """
+    if corruption_type not in CORRUPTION_TYPES:
+        raise ValueError(
+            f"unknown corruption type {corruption_type!r}, expected one of {CORRUPTION_TYPES}"
+        )
+    if corruption_type == "gaussian":
+        return float(intensity)
+    if corruption_type == "uniform":
+        return float(intensity) / math.sqrt(3)
+    return None
 
 
 class CorruptObservation(gymnasium.ObservationWrapper):

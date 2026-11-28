@@ -222,3 +222,7 @@ __marimo__/
 
 # PPO tuning: per-trial model folders (deleted after validation)
 tuning/runs/
+
+# Final multi-seed experiment: checkpoints and run logs stay local;
+# the shareable results are in results/final_1m_summary/
+results/final_1m/

@@ -1,0 +1,7 @@
+resumed evaluation of the 5 runs without eval.csv
+started: 2026-11-28 03:05:06 PST
+git commit: 6ec118b42d30e2b2789d37c5a19da59e0fa44bb9
+eval config sha256: 62805434e1ce594b667d519796e68f744b03edd7889f114da23b400dfa1251f5
+runs: C1_gaussian_aug_seed4 C2_obs_dropout_aug_seed3 C2_obs_dropout_aug_seed4 C3_rolldrop_seed3 C3_rolldrop_seed4
+temp dir of symlinks: /tmp/eval_missing.gpugoN
+reason: the first all-20 evaluation was stopped by Claude Code on host memory pressure after 9 of 20 runs

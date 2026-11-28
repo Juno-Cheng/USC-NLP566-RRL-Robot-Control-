@@ -1,10 +1,29 @@
+import math
+from pathlib import Path
+
 import gymnasium
 import numpy
 import pytest
+import yaml
 
-from src.corruptions import CORRUPTION_TYPES, CorruptObservation, apply_corruption, wrap_env
+from src.corruptions import (
+    CORRUPTION_TYPES,
+    CorruptObservation,
+    apply_corruption,
+    noise_std,
+    wrap_env,
+)
 
 NOISY_TYPES = ("gaussian", "dropout", "uniform")
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_yaml(name):
+    return yaml.safe_load((ROOT / "configs" / name).read_text())
+
+
+def intensities_by_id(eval_config):
+    return {c["id"]: c["intensities"] for c in eval_config["corruptions"]}
 
 
 def make_obs(size=10):
@@ -101,3 +120,59 @@ def test_unknown_type_raises():
 def test_negative_intensity_raises():
     with pytest.raises(ValueError):
         apply_corruption(make_obs(), "gaussian", -0.1, numpy.random.default_rng(0))
+
+
+def test_noise_std_definitions():
+    assert noise_std("gaussian", 0.2) == pytest.approx(0.2)
+    assert noise_std("uniform", math.sqrt(3) * 0.2) == pytest.approx(0.2)
+    assert noise_std("uniform", 0.0) == 0.0
+    assert noise_std("dropout", 0.2) is None
+    assert noise_std("none", 0.0) is None
+    with pytest.raises(ValueError):
+        noise_std("salt_and_pepper", 0.1)
+
+
+@pytest.mark.parametrize("sigma", [0.05, 0.2, 0.4])
+def test_uniform_half_width_sqrt3_sigma_has_gaussian_std(sigma):
+    obs = numpy.zeros(400_000)
+    gaussian = apply_corruption(obs, "gaussian", sigma, numpy.random.default_rng(0))
+    uniform = apply_corruption(obs, "uniform", math.sqrt(3) * sigma, numpy.random.default_rng(1))
+    assert gaussian.std() == pytest.approx(sigma, rel=0.01)
+    assert uniform.std() == pytest.approx(sigma, rel=0.01)
+    assert uniform.std() == pytest.approx(noise_std("uniform", math.sqrt(3) * sigma), rel=0.01)
+
+
+def test_apply_corruption_still_reads_uniform_intensity_as_half_width():
+    out = apply_corruption(numpy.zeros(100_000), "uniform", 0.1, numpy.random.default_rng(0))
+    assert numpy.abs(out).max() <= 0.1
+    assert out.std() == pytest.approx(0.1 / math.sqrt(3), rel=0.01)
+
+
+def test_eval_final_matches_uniform_to_gaussian_std():
+    levels = intensities_by_id(load_yaml("eval_final.yaml"))
+    assert len(levels["uniform"]) == len(levels["gaussian"])
+    for sigma, half_width in zip(levels["gaussian"], levels["uniform"]):
+        assert half_width == pytest.approx(math.sqrt(3) * sigma, rel=1e-12, abs=1e-15)
+        assert noise_std("uniform", half_width) == pytest.approx(noise_std("gaussian", sigma), abs=1e-12)
+
+
+def test_eval_final_changes_only_seeds_uniform_and_cutoffs():
+    old = load_yaml("eval.yaml")
+    new = load_yaml("eval_final.yaml")
+    for key in ("env_id", "episodes", "deterministic", "success_distance"):
+        assert new[key] == old[key]
+    old_levels, new_levels = intensities_by_id(old), intensities_by_id(new)
+    assert list(new_levels) == list(old_levels)
+    for corruption_id in ("clean", "gaussian", "dropout"):
+        assert new_levels[corruption_id] == old_levels[corruption_id]
+    assert new["success_distances"] == [0.05, 0.08, 0.10]
+
+
+def test_eval_final_seeds_are_fresh():
+    from scripts.tune_ppo import ROUND1_SEEDS, ROUND2_SEEDS, VALIDATION_SEEDS
+
+    used = set(load_yaml("eval.yaml")["seeds"]) | set(range(5))
+    used |= set(ROUND1_SEEDS) | set(ROUND2_SEEDS) | set(VALIDATION_SEEDS)
+    seeds = load_yaml("eval_final.yaml")["seeds"]
+    assert seeds == list(range(2000, 2010))
+    assert not set(seeds) & used
