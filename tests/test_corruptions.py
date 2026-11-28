@@ -174,5 +174,5 @@ def test_eval_final_seeds_are_fresh():
     used = set(load_yaml("eval.yaml")["seeds"]) | set(range(5))
     used |= set(ROUND1_SEEDS) | set(ROUND2_SEEDS) | set(VALIDATION_SEEDS)
     seeds = load_yaml("eval_final.yaml")["seeds"]
-    assert len(seeds) == len(set(seeds)) == 3
+    assert seeds == list(range(2000, 2010))
     assert not set(seeds) & used

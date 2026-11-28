@@ -39,6 +39,9 @@ final() {
                   configs/obs_dropout_aug.yaml configs/rolldrop.yaml \
         --seeds 0 1 2 3 4 --timesteps 1000000 \
         --results-dir results/final_1m --workers "${WORKERS:-12}"
+    # Keep the eval protocol (test seeds included) and code version next to the results.
+    cp configs/eval_final.yaml results/final_1m/eval_config_used.yaml
+    git rev-parse HEAD > results/final_1m/eval_git_commit.txt 2>/dev/null || echo unknown > results/final_1m/eval_git_commit.txt
     python src/evaluate.py --eval-config configs/eval_final.yaml --results-dir results/final_1m
     python scripts/plot_curves.py --results-dir results/final_1m
 }

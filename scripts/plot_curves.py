@@ -19,6 +19,7 @@ CLI (called by scripts/run_all.sh):
 """
 
 import argparse
+import re
 import statistics
 from pathlib import Path
 
@@ -54,6 +55,51 @@ def load_eval_tables(results_dir):
         raise FileNotFoundError(f"no eval.csv under {results_dir}")
     df = pd.concat((pd.read_csv(path) for path in paths), ignore_index=True)
     df["seen"] = _as_bool(df["seen"])
+    return df
+
+
+def training_seed(run_id):
+    match = re.search(r"_seed(\d+)$", str(run_id))
+    return int(match.group(1)) if match else None
+
+
+def validate_eval_table(df):
+    """Raise ValueError if the runs cannot be averaged safely.
+
+    Checks: no duplicate (run, setting) rows; each run belongs to one
+    condition; every run has the same eval settings; no missing metric values
+    (noise_std may be empty only for none/dropout); every condition was
+    trained on the same set of training seeds.
+    """
+    problems = []
+    settings = ["run_id", "corruption_id", "intensity"]
+    duplicated = df[df.duplicated(settings, keep=False)]
+    if not duplicated.empty:
+        problems.append(f"duplicate rows: {sorted(set(duplicated['run_id']))}")
+    owners = df.groupby("run_id")[["condition", "name"]].nunique()
+    mixed = owners[(owners > 1).any(axis=1)].index.tolist()
+    if mixed:
+        problems.append(f"run_id with more than one condition/name: {mixed}")
+    grids = df.groupby("run_id")[["corruption_id", "intensity"]].apply(
+        lambda run: frozenset(zip(run["corruption_id"], run["intensity"]))
+    )
+    if grids.nunique() > 1:
+        reference = grids.mode().iloc[0]
+        problems.append(f"runs with different eval settings: {grids[grids != reference].index.tolist()}")
+    metrics = metric_columns(df) + ["std_across_seeds"]
+    missing = df[df[metrics].isna().any(axis=1)]
+    if not missing.empty:
+        problems.append(f"missing metric values in runs: {sorted(set(missing['run_id']))}")
+    if "noise_std" in df.columns:
+        additive = df["corruption_type"].isin(["gaussian", "uniform"])
+        if df.loc[additive, "noise_std"].isna().any():
+            problems.append("missing noise_std for gaussian/uniform rows")
+    seeds = df.assign(seed=df["run_id"].map(training_seed)).groupby("condition")["seed"]
+    seed_sets = seeds.apply(lambda s: frozenset(s.dropna().astype(int)))
+    if seed_sets.nunique() > 1:
+        problems.append(f"conditions trained on different seeds: {seed_sets.map(sorted).to_dict()}")
+    if problems:
+        raise ValueError("eval tables are not safe to aggregate: " + "; ".join(problems))
     return df
 
 
@@ -256,7 +302,7 @@ def write_markdown_table(table, path, caption=""):
 def main(argv=None):
     args = parse_args(argv)
     results_dir = Path(args.results_dir)
-    df = load_eval_tables(results_dir)
+    df = validate_eval_table(load_eval_tables(results_dir))
     curves_path = plot_robustness_curves(df, results_dir / "robustness_curves.png")
     table = seen_unseen_table(df)
     table_path = results_dir / "seen_vs_unseen.csv"

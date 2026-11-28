@@ -63,6 +63,22 @@ def test_finished_runs_are_skipped(tmp_path):
     assert [job["run_id"] for job in pending] == ["C0_clean_seed1"]
 
 
+def test_finished_checkpoint_is_never_retrained(tmp_path, monkeypatch):
+    """A finished run's model.zip is left byte-for-byte untouched by a relaunch."""
+    run_dir = tmp_path / "C0_clean_seed0"
+    run_dir.mkdir()
+    (run_dir / "model.zip").write_bytes(b"original checkpoint")
+    monkeypatch.setattr(train_seeds, "train", lambda *a, **k: pytest.fail("retrained a finished run"))
+    main(["--configs", str(ROOT / "configs" / "clean.yaml"), "--seeds", "0", "--results-dir", str(tmp_path)])
+    assert (run_dir / "model.zip").read_bytes() == b"original checkpoint"
+
+
+def test_configs_that_share_a_run_folder_are_refused(tmp_path):
+    clean = all_configs()["clean.yaml"]
+    with pytest.raises(ValueError, match="same run folders"):
+        build_jobs({"a.yaml": clean, "b.yaml": clean}, [0], None, tmp_path)
+
+
 def test_git_state_reports_commit():
     state = git_state()
     assert state["git_commit"] is None or len(state["git_commit"]) == 40

@@ -48,7 +48,7 @@ Owner: Yuzhou (Alex). Run with `sh scripts/run_all.sh final`; outputs go to `res
 - Budget: 1M steps for every condition, passed as `--timesteps 1000000`. The YAML files keep 200000. Reason: the 1M clean baseline (`results/C0_1m/`) went from 0.67 clean success at 200k to about 0.94 at 1M in the same run.
 - PPO settings: the Nov 23 frozen settings, unchanged. `scripts/train_seeds.py` refuses to run if the four configs differ in any shared PPO setting or budget.
 - Training seeds: 0, 1, 2 first, then 3 and 4, for every condition. Tuning seeds 100-104 and 1000-1002 are refused.
-- Test seeds: 2000-2002 in `configs/eval_final.yaml`, 20 episodes each. Seeds 0-2 are not reused because the midterm results and the Roll-Drop sweep were scored on them.
+- Test seeds: 2000-2009 in `configs/eval_final.yaml`, 20 episodes each (200 test episodes per setting and training run). Seeds 0-2 are not reused because the midterm results and the Roll-Drop sweep were scored on them.
 - Gaussian vs uniform: matched by standard deviation. `eval_final.yaml` lists uniform half-widths `a = sqrt(3) * sigma` for the Gaussian sigmas, so both have std sigma at each level. `src/corruptions.py` is unchanged (uniform intensity is still the half-width); `noise_std()` converts, and plots put both on a noise-std axis.
 - C3 dropout: `dropout_p` stays 0.1. The sweep (0.0001-0.3) showed no clear winner on clean return, which matches the midterm conclusion. Limitation: the sweep ran before tuning (old PPO settings, one seed, eval seeds 0-2), so it does not show that 0.1 is best under the tuned settings.
 - Reporting: mean and sample std (ddof=1) across training seeds for return, final distance, and success at 5, 8 and 10 cm. Every model sees the same test episodes and the same noise sequence.

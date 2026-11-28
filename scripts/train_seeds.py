@@ -134,6 +134,10 @@ def build_jobs(configs, seeds, timesteps, results_dir):
             }
             done = (Path(results_dir) / job["run_id"] / "model.zip").is_file()
             (finished if done else pending).append(job)
+    run_ids = [job["run_id"] for job in pending + finished]
+    duplicates = sorted({run_id for run_id in run_ids if run_ids.count(run_id) > 1})
+    if duplicates:
+        raise ValueError(f"configs would write the same run folders: {duplicates}")
     return pending, finished
 
 

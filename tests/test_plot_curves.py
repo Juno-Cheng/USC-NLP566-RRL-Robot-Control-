@@ -181,3 +181,59 @@ def test_poster_table_formats_mean_and_std(tmp_path):
     assert "uniform at intensity 0.173, noise std 0.1" in caption
     path = plot_curves.write_markdown_table(plot_curves.poster_table(df), tmp_path / "t.md", caption)
     assert "| condition |" in path.read_text(encoding="utf-8")
+
+
+def two_condition_table(tmp_path):
+    plot_curves = load_plot_module()
+    write_runs(tmp_path, [
+        (0, "C0", "clean", 0.0), (1, "C0", "clean", 0.5),
+        (0, "C1", "gaussian_aug", 0.0), (1, "C1", "gaussian_aug", 0.5),
+    ])
+    return plot_curves, plot_curves.load_eval_tables(tmp_path)
+
+
+def test_validate_accepts_a_complete_grid(tmp_path):
+    plot_curves, df = two_condition_table(tmp_path)
+    assert plot_curves.validate_eval_table(df) is df
+
+
+def test_validate_rejects_duplicate_rows(tmp_path):
+    plot_curves, df = two_condition_table(tmp_path)
+    with pytest.raises(ValueError, match="duplicate rows"):
+        plot_curves.validate_eval_table(pd.concat([df, df.iloc[[0]]]))
+
+
+def test_validate_rejects_missing_settings(tmp_path):
+    plot_curves, df = two_condition_table(tmp_path)
+    df = df.drop(df[(df["run_id"] == "C1_gaussian_aug_seed1") & (df["corruption_id"] == "uniform")].index)
+    with pytest.raises(ValueError, match="different eval settings"):
+        plot_curves.validate_eval_table(df)
+
+
+def test_validate_rejects_nan_metrics(tmp_path):
+    plot_curves, df = two_condition_table(tmp_path)
+    df.loc[0, "success_rate_8cm"] = float("nan")
+    with pytest.raises(ValueError, match="missing metric values"):
+        plot_curves.validate_eval_table(df)
+
+
+def test_validate_rejects_missing_uniform_noise_std(tmp_path):
+    plot_curves, df = two_condition_table(tmp_path)
+    df.loc[df["corruption_id"] == "uniform", "noise_std"] = float("nan")
+    with pytest.raises(ValueError, match="noise_std"):
+        plot_curves.validate_eval_table(df)
+
+
+def test_validate_rejects_unequal_training_seeds(tmp_path):
+    plot_curves, df = two_condition_table(tmp_path)
+    df = df[df["run_id"] != "C1_gaussian_aug_seed1"]
+    with pytest.raises(ValueError, match="different seeds"):
+        plot_curves.validate_eval_table(df)
+
+
+def test_main_writes_every_output(tmp_path):
+    plot_curves, _ = two_condition_table(tmp_path)
+    plot_curves.main(["--results-dir", str(tmp_path)])
+    for name in ("robustness_curves.png", "seen_vs_unseen.csv", "summary_by_intensity.csv",
+                 "poster_table.csv", "poster_table.md"):
+        assert (tmp_path / name).is_file()

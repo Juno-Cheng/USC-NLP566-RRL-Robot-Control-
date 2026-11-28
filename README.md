@@ -107,7 +107,7 @@ Already written:
 
 - `configs/clean.yaml`, `gaussian_aug.yaml`, `obs_dropout_aug.yaml`, `rolldrop.yaml`: one config per condition (C0-C3). PPO settings are the same across all four; only `train_corruption` and `rolldrop` differ. The shared PPO settings, including `ent_coef`, `n_envs` and `normalize_obs`, were tuned on C0 with clean observations (`scripts/tune_ppo.py`, results in `tuning/`).
 - `configs/eval.yaml`: evaluation settings. Clean, Gaussian, dropout, and uniform corruptions at five intensities each, 20 episodes, seeds 0-2.
-- `configs/eval_final.yaml`: evaluation for the final multi-seed runs. Fresh test seeds 2000-2002, uniform matched to Gaussian by standard deviation, success at 5, 8 and 10 cm. See "Final multi-seed experiment" in `docs/SPEC.md`.
+- `configs/eval_final.yaml`: evaluation for the final multi-seed runs. Fresh test seeds 2000-2009, uniform matched to Gaussian by standard deviation, success at 5, 8 and 10 cm. See "Final multi-seed experiment" in `docs/SPEC.md`.
 - `scripts/run_all.sh`: runs a full stage. `smoke` runs the tests, `pilot` does short training runs followed by eval and plots, `full` is the original single-seed experiment, and `final` is the multi-seed 1M-step experiment in `results/final_1m/` (`scripts/train_seeds.py`).
 - `Docker/Dockerfile`: installs Python, the MuJoCo rendering libraries, and the requirements, then runs `Docker/app.py`.
 
